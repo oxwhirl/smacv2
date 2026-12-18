@@ -2,8 +2,6 @@ from __future__ import absolute_import
 from __future__ import division
 from __future__ import print_function
 
-import random
-import numpy as np
 from smacv2.env.pettingzoo import StarCraft2PZEnv
 
 
@@ -11,29 +9,43 @@ def main():
     """
     Runs an env object with random actions.
     """
-    env = StarCraft2PZEnv.env()
+    capability_config = {
+        "n_units": 5,
+        "n_enemies": 5,
+        "team_gen": {
+            "dist_type": "weighted_teams",
+            "unit_types": ["marine", "marauder", "medivac"],
+            "exception_unit_types": ["medivac"],
+            "weights": [0.45, 0.45, 0.1],
+            "observe": True,
+        },
+        "start_positions": {
+            "dist_type": "surrounded_and_reflect",
+            "p": 0.5,
+            "map_x": 32,
+            "map_y": 32,
+        },
+    }
+    env = StarCraft2PZEnv.env(
+        map_name="10gen_terran",
+        capability_config=capability_config,
+        # render_mode="human",  # Uncomment for rendering
+    )
     episodes = 10
 
     total_reward = 0
-    done = False
-    completed_episodes = 0
-
-    while completed_episodes < episodes:
+    for _ in range(episodes):
         env.reset()
         for agent in env.agent_iter():
-            env.render()
+            # env.render()  # Uncomment for rendering
 
-            obs, reward, done, _ = env.last()
+            obs, reward, terminated, truncated, info = env.last()
             total_reward += reward
-            if done:
+            if terminated or truncated:
                 action = None
-            elif isinstance(obs, dict) and "action_mask" in obs:
-                action = random.choice(np.flatnonzero(obs["action_mask"]))
             else:
-                action = env.action_spaces[agent].sample()
+                action = env.action_space(agent).sample(obs["action_mask"])
             env.step(action)
-
-        completed_episodes += 1
 
     env.close()
 

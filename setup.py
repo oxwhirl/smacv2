@@ -26,6 +26,7 @@ extras_deps = {
         "flake8>=3.7",
         "flake8-bugbear>=20.1",
     ],
+    "pettingzoo": ["pettingzoo>=1.23.1"],
 }
 
 
