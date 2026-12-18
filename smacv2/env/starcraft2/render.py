@@ -9,12 +9,27 @@ import collections
 import os
 import pygame
 import queue
+import sys
 
 from pysc2.lib import colors
 from pysc2.lib import point
-from pysc2.lib.renderer_human import _Surface
-from pysc2.lib import transform
-from pysc2.lib import features
+
+if sys.version_info >= (3, 11):
+    # pysc2 shuffles its palettes with random.shuffle(x, lambda: 0.5), which
+    # fails on Python 3.11+ (the second argument was removed) as soon as
+    # pysc2.lib.features is imported. Reproduce the same fixed shuffle.
+    def _shuffled_hue(scale):
+        palette = list(colors.smooth_hue_palette(scale))
+        for i in reversed(range(1, len(palette))):
+            j = (i + 1) // 2
+            palette[i], palette[j] = palette[j], palette[i]
+        return np.array(palette)
+
+    colors.shuffled_hue = _shuffled_hue
+
+from pysc2.lib.renderer_human import _Surface  # noqa: E402
+from pysc2.lib import transform  # noqa: E402
+from pysc2.lib import features  # noqa: E402
 
 
 def clamp(n, smallest, largest):
