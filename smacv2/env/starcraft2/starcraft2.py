@@ -1581,7 +1581,7 @@ class StarCraft2Env(MultiAgentEnv):
                         enemy_feats[e_id, ind + type_id] = 1  # unit type
 
                 if self.obs_enemies[e_id, agent_id] == 0:
-                    enemy_feats = np.zeros(enemy_feats_dim, dtype=np.float32)
+                    enemy_feats[e_id] = 0
             # Ally features
             al_ids = [
                 al_id for al_id in range(self.n_agents) if al_id != agent_id
