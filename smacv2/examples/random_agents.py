@@ -1,85 +1,74 @@
-from __future__ import absolute_import, division, print_function
-
+import argparse
 import time
-from os import replace
-
+import yaml
 import numpy as np
-from absl import logging
-from smacv2.env import StarCraft2Env
-from smacv2.env.starcraft2.wrapper import StarCraftCapabilityEnvWrapper
 
-logging.set_verbosity(logging.DEBUG)
+from smacv2.env.starcraft2.wrapper import StarCraftCapabilityEnvWrapper
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("config", help="Path to YAML configuration")
+    parser.add_argument("--episodes", type=int, default=1)
+    parser.add_argument("--render", action="store_true")
+    args = parser.parse_args()
 
-    distribution_config = {
-        "n_units": 10,
-        "n_enemies": 11,
-        "team_gen": {
-            "dist_type": "weighted_teams",
-            "unit_types": ["marine", "marauder", "medivac"],
-            "weights": [0.45, 0.45, 0.1],
-            "observe": True,
-            "exception_unit_types": ["medivac"],
-        },
-        
-        "start_positions": {
-            "dist_type": "surrounded_and_reflect",
-            "p": 0.5,
-            "map_x": 32,
-            "map_y": 32,
-        }
-        
-    }
-    env = StarCraftCapabilityEnvWrapper(
-        capability_config=distribution_config,
-        map_name="10gen_terran",
-        debug=False,
-        conic_fov=False,
-        use_unit_ranges=True,
-        min_attack_range=2,
-        obs_own_pos=True,
-        fully_observable=False,
-    )
+    with open(args.config, "r", encoding="utf-8") as file:
+        config = yaml.safe_load(file)
 
-    env_info = env.get_env_info()
+    env = StarCraftCapabilityEnvWrapper(**config["env_args"])
 
-    n_actions = env_info["n_actions"]
-    n_agents = env_info["n_agents"]
-    cap_size = env_info["cap_shape"]
+    try:
+        env_info = env.get_env_info()
+        n_agents = env_info["n_agents"]
 
-    n_episodes = 10
-    print("Training episodes")
-    env.reset()
-    for e in range(n_episodes):
-        env.reset()
-        terminated = False
-        episode_reward = 0
-        state_features = env.get_state_feature_names()
-        obs_features = env.get_obs_feature_names()
+        print(f"Configuration: {args.config}")
+        print(f"Number of agents: {n_agents}")
 
-        while not terminated:
-            obs = env.get_obs()
-            print(f"Obs size: {obs[0].shape}")
-            state = env.get_state()
-            cap = env.get_capabilities()
-            # env.render()  # Uncomment for rendering
+        for e in range(args.episodes):
+            env.reset()
 
-            actions = []
-            for agent_id in range(n_agents):
-                avail_actions = env.get_avail_agent_actions(agent_id)
-                avail_actions_ind = np.nonzero(avail_actions)[0]
-                action = np.random.choice(avail_actions_ind)
-                actions.append(action)
+            print(f"\n--- Episode {e + 1} ---")
 
-            reward, terminated, _ = env.step(actions)
-            time.sleep(0.15)
-            episode_reward += reward
+            ally_names = {v: k for k, v in env.ally_unit_map.items()}
+            enemy_names = {v: k for k, v in env.enemy_unit_map.items()}
 
-        # print("Total reward in episode {} = {}".format(e, episode_reward))
-        assert len(state) == len(state_features)
-        assert len(obs[0]) == len(obs_features)
+            print("Ally team:", [ally_names[u.unit_type] for u in env.agents.values()])
+            print("Enemy team:", [enemy_names[u.unit_type] for u in env.enemies.values()])
+
+            terminated = False
+            episode_reward = 0
+            steps = 0
+
+            print("Ally positions:")
+            print(env.ally_start_positions)
+            print("Enemy positions:")
+            print(env.enemy_start_positions)
+
+            while not terminated:
+                if args.render:
+                    env.render()
+                    time.sleep(0.15)
+
+                actions = []
+
+                for agent_id in range(n_agents):
+                    avail_actions = env.get_avail_agent_actions(agent_id)
+                    avail_actions_ind = np.nonzero(avail_actions)[0]
+                    action = np.random.choice(avail_actions_ind)
+                    actions.append(action)
+
+                reward, terminated, info = env.step(actions)
+
+                episode_reward += reward
+                steps += 1
+
+            print(f"Total reward: {episode_reward:.2f}")
+            print(f"Steps: {steps}")
+            print(f"Battle won: {info.get('battle_won', False)}")
+
+    finally:
+        env.close()
 
 
 if __name__ == "__main__":
